@@ -1,0 +1,13 @@
+.venv/
+.cache/
+__pycache__/
+.ipynb_checkpoints/
+*.pyc
+.DS_Store
+~$*
+*.partial
+data/raw/
+data/processed/
+outputs/
+predictions_*.parquet
+test_predictions.parquet

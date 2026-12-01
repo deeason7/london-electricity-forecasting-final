@@ -1,0 +1,6 @@
+{
+  "model_fold_checks": 27,
+  "prediction_rows_checked": 253456371,
+  "score_tolerance_kwh": 1e-05,
+  "residual_definition": "prediction minus target"
+}

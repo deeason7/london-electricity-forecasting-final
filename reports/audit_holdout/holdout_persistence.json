@@ -1,0 +1,16 @@
+{
+  "model": "previous_hour",
+  "method": "Compare lag_1h to target_kwh in prepared features. Determine known households from the final training window.",
+  "train_start_inclusive": "2011-11-23T09:00:00",
+  "train_end_exclusive": "2013-10-19T21:00:00",
+  "holdout_start_inclusive": "2013-10-26T21:00:00",
+  "holdout_end_exclusive": "2014-02-28T01:00:00",
+  "train_rows": 67146218,
+  "train_households": 5558,
+  "test_households": 5197,
+  "excluded_rows": 8528,
+  "rows": 15203490,
+  "mae_kwh": 0.1968801072634702,
+  "rmse_kwh": 0.4229935600915779,
+  "mean_residual_kwh": 0.00011229250656921527
+}

@@ -1,0 +1,15 @@
+{
+  "model": "rf_full",
+  "feature_set": "full",
+  "train_rows": 67146218,
+  "test_rows": 15203490,
+  "excluded_rows": 8528,
+  "mae_kwh": 0.17017,
+  "rmse_kwh": 0.33391,
+  "n_estimators": 100,
+  "max_depth": 10,
+  "min_samples_leaf": 20,
+  "household_encoding": "target_encoding_train_mean",
+  "known_household_filter": true,
+  "random_state": 4347
+}

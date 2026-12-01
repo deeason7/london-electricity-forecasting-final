@@ -1,0 +1,88 @@
+# London Electricity Forecasting
+
+CS 4347 · Fall 2026 · Dr. Jelena Tešić
+
+Forecast next-hour electricity use in kWh for known London households. The study covers 84.17 million readings from 5,566 households and compares persistence, Ridge regression, and random forest on three expanding chronological validation folds and a separate holdout.
+
+## Submission files
+
+- [Final report PDF](reports/Joint_Final_Report.pdf) · [Report source](reports/Joint_Final_Report.md)
+- [Editable PowerPoint](presentation/Joint_Final_Slides.pptx)
+- [Modeling notebook](notebooks/London_Electricity_Models.ipynb) · [Validation score evidence](reports/audit_validation/validation_score_audit.csv) · [Holdout baseline evidence](reports/audit_holdout/holdout_persistence.json)
+
+## Results
+
+Validation scores give equal weight to each of the three folds. All errors are in kWh.
+
+| Split and model | MAE | RMSE | Evidence |
+|---|---:|---:|---|
+| Validation · previous hour | 0.16583 | 0.35956 | Independently reproduced from prepared features |
+| Validation · full-history Ridge | 0.15083 | 0.29509 | Reconciled from saved predictions |
+| Validation · full-history forest | **0.14533** | **0.28646** | Reconciled from saved predictions |
+| Holdout · previous hour | 0.19688 | 0.42299 | Independently reproduced on 15,203,490 eligible rows |
+| Holdout · full-history forest | **0.17017** | **0.33391** | Reported by the modeling notebook |
+
+The full-history forest reduced mean-fold validation MAE by 12.4% relative to previous-hour persistence. Omitting the weekly lag increased MAE by 0.00420 kWh and shortened the lookback from 168 to 24 hours. The matched ablation held evaluation rows fixed. The report describes the training-row target encoding limitation and distinguishes estimated design-matrix storage, logged runtime, and unmeasured peak RAM. [Ablation results and limitations](reports/Joint_Final_Report.md#matched-ablations-and-resource-tradeoffs)
+
+## Reproduce the analysis
+
+### Environment and data
+
+Use Python 3.11 or newer. Run the following from the repository root.
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python -m unittest discover -s tests -v
+python src/download_data.py
+python src/prepare.py
+python src/verify_outputs.py
+```
+
+The downloader verifies the source checksum. Preparation writes `data/processed/features/`, including exact hourly lags and known calendar features. The committed sample is intended for schema and interface checks. Use the full feature shards for model fitting and score verification. [Data manifest](data/manifest.json) · [Split dates](data/splits.json) · [Dataset license](DATA_LICENSE.txt)
+
+### Figures, persistence, and report
+
+```bash
+python src/final_data_review.py
+python src/plot_final_evidence.py
+python src/audit_persistence.py --features data/processed/features
+python src/holdout_baseline.py --features data/processed/features \
+  --output reports/audit_holdout/holdout_persistence.json
+python src/plot_error_analysis.py
+python src/render_report.py
+```
+
+The error analysis plots use the committed grouped validation tables. For subgroup RMSE, the code pools squared errors before taking the square root.
+
+### Models and prediction checks
+
+Run the [modeling notebook](notebooks/London_Electricity_Models.ipynb) from the repository root or set `PROJECT_ROOT` in the notebook environment. The configuration cell also accepts `FEATURES_DIR` and `RESULTS_DIR` overrides. The original benchmark used a high-memory Colab runtime. The default output directory is `outputs/models/`.
+
+The repository contains score summaries and grouped audit results. To repeat the row-level checks, supply the three saved validation Parquets in a directory and the holdout Parquet separately.
+
+```bash
+python src/audit_final_validation.py \
+  --features data/processed/features \
+  --results reports/radha_final_results/radha_results.csv \
+  --predictions /path/to/validation_parquets \
+  --output outputs/validation_audit
+
+python src/verify_holdout.py \
+  --features data/processed/features \
+  --predictions /path/to/test_predictions.parquet \
+  --output outputs/holdout_audit.json
+```
+
+## Contributors
+
+| Contributor | Work |
+|---|---|
+| [Deeason Sitaula](https://github.com/deeason7) (`zmb49`) | Source audit, preparation and tests, exploratory analysis, independent cohort and persistence checks, and report and presentation assembly |
+| [Radha Yadav](https://github.com/Radha7-alt) (`nev35`) | Chronological splits, model fitting, ablations, held-out evaluation, validation prediction reconciliation, error analysis, and report and presentation assembly |
+
+## Data sources
+
+- The hourly Parquet is from the [OpenSynth / TU Delft electricity consumption collection](https://huggingface.co/datasets/OpenSynth/TUDelft-Electricity-Consumption-1.0).
+- The original meter measurements are from [UK Power Networks’ Low Carbon London project](https://data.london.gov.uk/dataset/smartmeter-energy-consumption-data-in-london-households-vqm0d).

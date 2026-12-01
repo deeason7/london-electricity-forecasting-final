@@ -1,0 +1,28 @@
+{
+  "eda_start_inclusive": "2011-11-23 09:00:00",
+  "eda_end_exclusive": "2013-02-20 14:00:00",
+  "feature_rows": 84165914,
+  "history_complete_rows": 83231436,
+  "full_households": 5566,
+  "households_with_no_complete_history": 5,
+  "eda_rows": 37203437,
+  "eda_households": 5557,
+  "eda_mean_kwh": 0.4315247013542243,
+  "eda_std_kwh": 0.5766875233767985,
+  "eda_zero_target_rows": 431886,
+  "eda_target_ge_5_rows": 50577,
+  "eda_share_kwh_at_ge_5": 0.020364261214903933,
+  "eda_common_history_rows": 36270600,
+  "eda_lag_1h_zero_on_common_rows": 413680,
+  "eda_missing_history_counts": {
+    "lag_1h": 5561,
+    "lag_24h": 133257,
+    "lag_168h": 932741,
+    "rolling_mean_24h": 133349
+  },
+  "eda_eligible_rows_by_history_set": {
+    "Full history": 36270600,
+    "Omit lag_168h": 37070088,
+    "Omit rolling_mean_24h": 36270688
+  }
+}
