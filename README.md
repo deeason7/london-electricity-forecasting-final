@@ -6,8 +6,8 @@ Forecast next-hour electricity use in kWh for known London households. The study
 
 ## Submission files
 
-- [Final report PDF](reports/Joint_Final_Report.pdf) · [Report source](reports/Joint_Final_Report.md)
-- [Editable PowerPoint](presentation/Joint_Final_Slides.pptx)
+- [Final report PDF](reports/Joint_Final_Report.pdf) · [Report source](reports/Joint_Final_Report.md) · [Approved proposal](docs/Approved_Project_Proposal.pdf)
+- [Final 10-slide PowerPoint](presentation/Joint_Final_Slides.pptx) · [16-page PDF of the original benchmark presentation](presentation/Joint_Final_Slides_16_Pages.pdf)
 - [Modeling notebook](notebooks/London_Electricity_Models.ipynb) · [Validation score evidence](reports/audit_validation/validation_score_audit.csv) · [Holdout baseline evidence](reports/audit_holdout/holdout_persistence.json)
 
 ## Results
@@ -22,7 +22,9 @@ Validation scores give equal weight to each of the three folds. All errors are i
 | Holdout · previous hour | 0.19688 | 0.42299 | Independently reproduced on 15,203,490 eligible rows |
 | Holdout · full-history forest | **0.17017** | **0.33391** | Reported by the modeling notebook |
 
-The full-history forest reduced mean-fold validation MAE by 12.4% relative to previous-hour persistence. Omitting the weekly lag increased MAE by 0.00420 kWh and shortened the lookback from 168 to 24 hours. The matched ablation held evaluation rows fixed. The report describes the training-row target encoding limitation and distinguishes estimated design-matrix storage, logged runtime, and unmeasured peak RAM. [Ablation results and limitations](reports/Joint_Final_Report.md#matched-ablations-and-resource-tradeoffs)
+The original full-history forest reduced mean-fold validation MAE by 12.4% relative to previous-hour persistence. Omitting the weekly lag increased MAE by 0.00420 kWh and shortened the lookback from 168 to 24 hours on the matched ablation. The original run used a household mean that included the training row's own target. [Original ablation and resource evidence](reports/Joint_Final_Report.md#original-matched-ablations-and-resource-tradeoffs)
+
+Supplementary validation used the same complete known-household evaluation cohorts. One-hot household Ridge improved from 0.24209 to 0.15081 kWh MAE when history was added to the calendar and household inputs. A forest with chronological household encoding sampled up to 128 training rows per household after an earlier calibration block. Depth 12 and 16 trees achieved 0.14391 kWh MAE with 1.23 GiB peak process memory across the tuning run. The original notebook supplies the held-out forest result. [Ridge evidence](reports/corrected_benchmark/ridge_validation.csv) · [Forest evidence](reports/corrected_benchmark/forest_validation.csv)
 
 ## Reproduce the analysis
 
@@ -58,9 +60,16 @@ The error analysis plots use the committed grouped validation tables. For subgro
 
 ### Models and prediction checks
 
-Run the [modeling notebook](notebooks/London_Electricity_Models.ipynb) from the repository root or set `PROJECT_ROOT` in the notebook environment. The configuration cell also accepts `FEATURES_DIR` and `RESULTS_DIR` overrides. The original benchmark used a high-memory Colab runtime. The default output directory is `outputs/models/`.
+Run the [modeling notebook](notebooks/London_Electricity_Models.ipynb) from the repository root or set `PROJECT_ROOT` in the notebook environment. The configuration cell also accepts `FEATURES_DIR` and `RESULTS_DIR` overrides. The original benchmark used Colab High-RAM. The default output directory is `outputs/models/`.
 
-The repository contains score summaries and grouped audit results. To repeat the row-level checks, supply the three saved validation Parquets in a directory and the holdout Parquet separately.
+The supplementary scripts fit and score on the development folds using the same prepared features. Their default output is `reports/corrected_benchmark/`. Pass `--output` to compare a fresh run with the committed evidence.
+
+```bash
+python src/ridge_benchmark.py --output outputs/ridge_validation
+python src/corrected_forest.py --output outputs/forest_validation
+```
+
+The repository contains the original score summaries and grouped audit results. A row-level replay uses a directory containing only `predictions_full.parquet`, `predictions_no_lag168h.parquet`, and `predictions_no_roll24h.parquet`. Pass `test_predictions.parquet` separately. The original notebook writes all four exports.
 
 ```bash
 python src/audit_final_validation.py \

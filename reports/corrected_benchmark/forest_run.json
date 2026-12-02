@@ -1,0 +1,10 @@
+{
+  "seed": 4347,
+  "sample_limit_per_household": 128,
+  "calibration_row_limit_per_household": 168,
+  "fit_workers": 3,
+  "peak_process_rss_bytes": 1316732928,
+  "selected_full_history_depth": 12,
+  "selected_full_history_trees": 16,
+  "selection_rule": "Mean fold MAE, then mean fold RMSE, then depth, then tree count"
+}

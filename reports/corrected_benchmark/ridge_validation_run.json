@@ -1,0 +1,7 @@
+{
+  "alpha": 1.0,
+  "household_encoding": "one_hot",
+  "fit_seconds": 7.06,
+  "score_seconds": 10.99,
+  "peak_process_rss_bytes": 312147968
+}
