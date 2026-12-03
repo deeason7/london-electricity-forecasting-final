@@ -73,13 +73,13 @@ class Report:
             lines.append(current)
         return lines or [""]
 
-    def text(self, x, y, value, size=10, bold=False, mono=False, color="#222222"):
+    def text(self, x, y, value, size=10, bold=False, mono=False, color="#222222", url=None):
         self.figure.text(x / 612, y / 792, value, va="top", fontsize=size,
                          family="DejaVu Sans Mono" if mono else "DejaVu Sans",
                          weight="bold" if bold else "normal", color=color,
-                         parse_math=False)
+                         parse_math=False, url=url)
 
-    def paragraph(self, value, size=10, bold=False, mono=False, indent=0, keep_next=False):
+    def paragraph(self, value, size=10, bold=False, mono=False, indent=0, keep_next=False, url=None):
         lines = self.wrap(value, self.right - self.left - indent, size, bold, mono)
         line_height = size * 1.45
         height = len(lines) * line_height + 7
@@ -89,7 +89,8 @@ class Report:
         for line in lines:
             if self.y - line_height < self.bottom:
                 self.new_page()
-            self.text(self.left + indent, self.y, line, size, bold, mono)
+            color = "#174b76" if url else "#222222"
+            self.text(self.left + indent, self.y, line, size, bold, mono, color=color, url=url)
             self.y -= line_height
         self.y -= 7
 
@@ -196,6 +197,10 @@ def render(source, destination):
                 level = len(heading.group(1))
                 report.paragraph(plain(heading.group(2)), size=17 if level == 1 else 12,
                                  bold=True, keep_next=True)
+            elif link := re.fullmatch(r"- \[([^\]]+)\]\((https?://[^)]+)\)", line):
+                report.paragraph(f"- {plain(link.group(1))}", indent=7, url=link.group(2))
+            elif line.startswith("- [x] "):
+                report.paragraph(f"✓ {plain(line[6:])}", indent=7)
             elif re.match(r"^([-*]|\d+\.)\s+", line):
                 report.paragraph(plain(line), indent=7)
             else:

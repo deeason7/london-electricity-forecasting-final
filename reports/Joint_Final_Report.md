@@ -1,42 +1,52 @@
-# Forecasting next-hour electricity use from London smart meters
+# Forecasting Next-Hour Electricity Use from London Smart Meters
 
-**Deeason Sitaula (zmb49)** · Data preparation, EDA, independent baseline and coverage checks, report and slides
+## 1. Title & Team Information
 
-**Radha Yadav (nev35)** · Chronological validation, modeling, ablations, held-out evaluation, report and slides
+CS 4347 · Fall 2026 · Dr. Jelena Tešić · Texas State University
 
-CS 4347 · Fall 2026 · Dr. Jelena Tešić
+Final submission · December 3, 2026
 
-## Abstract
+**Deeason Sitaula (zmb49)** · Data preparation, exploratory analysis, independent verification, and final report integration
 
-Forecasting the next hour of household electricity use can help anticipate near-term variation in demand. We compare persistence rules, Ridge regression, and random forests using 84.17 million hourly readings from 5,566 London households. On three expanding chronological folds, the full-history forest led the original benchmark with a mean absolute error (MAE) of 0.14533 kWh, 12.4% lower than previous-hour persistence. Dropping the weekly lag raised MAE by 0.00420 kWh and shortened required history from 168 to 24 hours. Radha's original forest MAE on the reserved holdout was 0.17017 kWh, compared with 0.19688 kWh for independently reproduced persistence. Supplementary validation found a 37.7% MAE reduction from adding history to one-hot household Ridge. A sampled forest with chronological household encoding achieved a mean-fold MAE of 0.14391 kWh.
+**Radha Yadav (nev35)** · Chronological validation, baseline and model fitting, error analysis, and holdout evaluations
 
-## Forecasting task
+## 2. Abstract
 
-Predict the continuous consumption level *y(t)* in kWh for a household represented in training. The forecast uses readings through *t−1*, including readings observed since model fitting, and calendar information known for *t*. Consumption level is directly interpretable and supports comparison with the previous-hour rule. Absolute change, *y(t) − y(t−1)*, answers a separate question about direction and magnitude. Relative change divides that difference by *y(t−1)* and is undefined on the 413,680 first-fold training rows (1.14% of 36,270,600) with zero previous-hour use. The hourly source has no household geocodes or weather fields. Any weather extension would require aligning the source clock and using only information available at forecast time.
+Short-term household electricity forecasts help characterize when demand is predictable and when an unusual load is hard to anticipate. We evaluated three persistence rules, Ridge regression, and random forests on 84.17 million hourly readings from 5,566 London households. Adding consumption history to one-hot household Ridge reduced mean-fold validation MAE by 37.7%. The original full-history forest achieved 0.14533 kWh validation MAE, with a training-row household-encoding limitation. A smaller forest using earlier household readings for calibration achieved 0.14391 kWh during validation tuning. On the reserved holdout the chronological forest achieved 0.17019 kWh MAE and 0.33773 kWh RMSE, versus 0.19688 and 0.42299 kWh for previous-hour persistence. We verified the chronological forest scores from Radha’s prediction export against the exact eligible holdout cohort.
+
+## 3. Problem Statement
+
+Our aim is to forecast the continuous electricity consumption level of a known household during hour *t*, in kWh. We make a new forecast each hour using meter readings available through *t−1*, including readings observed since model fitting, and calendar information known for *t*. This setup supports operational one-hour forecasts and a direct comparison with persistence.
+
+The proposal called for a full-source audit and a comparison of past-reading features with simple models. The pilot surfaced unseen households and the need for categorical household effects. We responded to those findings and instructor feedback by expanding the EDA, using a common known-household cohort within each fold, and comparing calendar and household inputs with and without consumption history.
+
+Absolute change is *y(t) − y(t−1)*. Relative change divides this difference by *y(t−1)* and is undefined on the 413,680 first-fold training rows (1.14%) where the previous reading was zero. We model consumption level and report improvements as relative reductions in forecast error. The hourly source contains neither household geocodes nor aligned weather fields. The final forecasts use household, calendar, and past-meter features.
 
 <!-- pagebreak -->
 
-## Proposal commitments and instructor feedback
+## 4. Dataset Exploration
 
-| Proposal commitment or feedback | Final study design and evidence |
-|---|---|
-| Clarify the regression target and input scope | Forecast next-hour consumption in kWh using earlier readings and source-clock calendar features. The forecasting task explains the choice of level and the treatment of location and weather. |
-| Strengthen EDA and baselines | Quantify daily and seasonal patterns, high loads, household coverage and within-household lag associations. Compare previous-hour, previous-day and previous-week persistence with learned models. |
-| Treat household identity as categorical | The original run used training-window household means. Supplementary Ridge uses one-hot effects, and the supplementary forest uses earlier-block household means. The original training-row leakage is documented with that run. |
-| Remove validation households absent from training | Apply the known-household rule separately in every fold and the holdout. Report excluded rows by split, including 1,806 in full-population fold 2. |
-| Use the full source population | Prepare all 5,566 households and apply identical history and known-household eligibility rules to each model's evaluation. Report sample sizes and any training resource limits separately. |
-| Drop weekly lag and 24-hour mean individually | Compare two one-feature drops on identical evaluation rows and report the accuracy, history, runtime, and predictor-storage tradeoffs. |
-| Preserve the proposal's chronological design | Use the 55%, 65%, and 75% training cutoffs with seven-day gaps. Select models on validation before scoring the final 15% of the timeline. |
-
-## Data and feature preparation
+### Source and preparation
 
 We used the OpenSynth / TU Delft UK 60-minute Parquet file, derived from UK Power Networks' Low Carbon London project. The 84,165,932 finite measurements exceed the course's 10-million-float requirement. The source spans November 23, 2011, 09:00 through February 28, 2014, 00:00. We preserve its timezone-naive clock. The source audit found zero missing or off-hour timestamps and zero missing, nonfinite, or negative targets. Nine conflicting household-hours contributed 18 removed readings, leaving 84,165,914 cleaned observations. We retain valid zeros and the upper tail.
 
 Preparation builds a separate hourly grid for each household and leaves gaps unfilled. Predictors are `lag_1h`, `lag_24h`, `lag_168h`, and `rolling_mean_24h` from all 24 observed hours *t−24* through *t−1*, plus cyclic hour, weekday and month and a weekend indicator. Household ID supplies the category for learned models. The 44 shards contain 83,231,436 rows with all four history features (98.89% of cleaned rows) from 5,561 households. Ten automated preparation tests passed, and a source lookup verified the target and all four history predictors at 240 household-hours across 12 households.
 
+The sample shipped with the code covers ten household IDs in January 2013 and is for interface checks. The population statistics and fitted model results use the full feature shards or the documented forest sample. The original UK dataset is hourly tabular data derived from the Low Carbon London smart-meter study.
+
+### From proposal to final experiment
+
+| Instructor feedback | Response |
+|---|---|
+| Clarify whether the task is regression and consider calendar, location, weather, and changes in use | Forecast the continuous next-hour level. Use the source clock and explain the available fields and zero-load issue. |
+| Expand EDA and baselines | Summarize calendar and household patterns, load spikes, and lag associations. Compare three persistence rules and calendar-plus-household Ridge. |
+| Treat household ID as categorical and use the full population | Prepare all 5,566 source households. Use categorical household means in the original run, one-hot effects in supplementary Ridge, and earlier-block means in the supplementary forest. |
+| Exclude unseen validation households | Identify eligible training households separately in each fold and in the final train window. Quantify exclusions, including 1,806 in full-population fold 2. |
+| Remove weekly lag and the 24-hour mean one at a time | Hold cohorts and model settings fixed, then report the error, lookback, runtime, and memory tradeoffs. |
+
 <!-- pagebreak -->
 
-## Exploratory data analysis
+### Calendar patterns and household variation
 
 The consumption summaries use 37,203,437 cleaned observations from 5,557 households in the first training window, ending just before February 20, 2013, 14:00. Mean use is 0.432 kWh per hour (SD 0.577). Mean demand peaks around 19:00 at 0.655–0.656 kWh on both day types. January averages 0.527 kWh versus 0.337 kWh in August. These patterns motivate calendar inputs. Monthly comparisons also reflect which households were observed.
 
@@ -50,11 +60,15 @@ The median household contributes 15,613 cleaned hours across the study. Among ho
 
 <!-- pagebreak -->
 
-## Chronological validation and model design
+### Associations with consumption history
 
 The 1-hour lag has the strongest within-household association with the target (Pearson *r* = 0.661), followed by the 24-hour lag (0.534), the weekly lag (0.504), and the 24-hour mean (0.397). We centered each variable within each household on the same 36,270,600 training rows. These associations motivate the previous-hour baseline and the feature-drop tests.
 
 ![Figure 3. Pooled and within-household lag associations on common first-fold training rows.](final_evidence/figures/lag_diagnostics.png)
+
+## 5. Methodology
+
+### Chronological evaluation
 
 The three validation folds use expanding training windows starting November 23, 2011, 09:00. Training and evaluation end times are exclusive. Each evaluation starts seven days after its training cutoff. Each split requires complete history and a household with eligible training rows for that split. The final fit and third validation fold end seven days before the holdout begins. The holdout includes the last source hour.
 
@@ -69,25 +83,23 @@ Cutoffs are in 2013 unless a year is shown and use the timezone-naive source clo
 
 <!-- pagebreak -->
 
-## Original benchmark and its limitations
+### Baseline Approach
 
-The original Colab run fitted Ridge with training-fitted scaling and α = 1. The forest could learn nonlinear splits and interactions among calendar and history inputs. It used 100 trees, depth 10, minimum leaf size 20, and seed 4347. These settings were held fixed across variants. Model selection compared model families and history features at those settings.
+Previous-hour, previous-day, and previous-week persistence predict *y(t−1)*, *y(t−24)*, and *y(t−168)*. Each rule scores the complete, known-household cohort used by the learned models. Ridge is a regularized linear comparison. The original implementation standardizes predictors using the training window and fixes α at 1. Supplementary Ridge fits a global intercept and penalized one-hot household effects with training-fitted scales. Batch cross-products use every eligible fit row while keeping the household design compact.
 
-The original notebook replaces household ID with its training-window target mean. For training rows the mean includes each row's own response and later responses within the fold, introducing target leakage. The magnitude of the resulting bias is unknown. Validation and test rows use the corresponding training-window mappings. The notebook's full-dataset fallback mean is unused for the scored known-household cohorts.
+### Improved Methods
 
-Every Ridge variant in the original full-population notebook uses some consumption history. In the preliminary 500-household run with ordinal IDs, calendar and household predictors gave 0.29019 kWh mean-fold MAE and adding history gave 0.15222 kWh. The historical scores below document the original run and its evidence.
+The original forest uses 100 trees, maximum depth 10, minimum leaf size 20, and seed 4347. The fixed settings make the one-feature ablations comparable. Its training-window household mean includes the training row’s own target and later targets in that window. The original evaluation rows use training-window mappings. Known-household filtering leaves the notebook’s full-source fallback unused on the scored rows.
 
-### Original validation results
-
-The persistence rules forecast *y(t−1)*, *y(t−24)*, or *y(t−168)*. Deeason independently recomputed mean absolute error (MAE) and root mean squared error (RMSE) from the feature shards on 28,161,819 shared validation household-hours. All nine score pairs matched the run CSV within 0.000005 kWh. Radha's saved-prediction reconciliation covers nine configurations across three folds. Its committed score and subgroup tables reconcile to the run CSV, with a maximum score difference below 0.000005 kWh. Repeating the learned-model row checks independently requires the three original validation Parquets.
-
-![Figure 4. Independently recomputed persistence scores on the full known-household validation cohorts.](joint_evidence/full_population_persistence.png)
+The supplementary forest estimates each household mean from its earliest eligible fit-window readings, taking the smaller of 168 readings and half the available eligible rows. It samples up to 128 later rows per household without replacement using seed 4347. A singleton uses a fixed zero prior. This keeps fit-row targets out of their own household features. We evaluated depths 8 and 12 and tree counts 8 and 16, with minimum leaf size 20, on the three validation folds. Depth 12 with 16 trees was selected by lowest mean-fold MAE before the follow-up holdout run. We kept validation and holdout cohorts fixed across methods.
 
 <!-- pagebreak -->
 
-### Original model comparison
+## 6. Experimental Results and Comparative Analysis
 
-The table averages the three fold scores equally. Persistence uses the independent audit. Learned configurations use Radha's reconciled scores.
+### Original validation and baseline comparisons
+
+The table weights the three folds equally. Persistence was independently reproduced on 28,161,819 shared rows. All nine score pairs agreed within 0.000005 kWh. Radha reconciled the learned-model scores from saved predictions. Independent row replay requires the original validation Parquets.
 
 | Configuration | Mean MAE (kWh) | Mean RMSE (kWh) | Evidence |
 |---|---:|---:|---|
@@ -103,7 +115,7 @@ The table averages the three fold scores equally. Persistence uses the independe
 
 The full forest had the lowest reconciled MAE and RMSE in every fold. Its mean-fold MAE was 12.4% below previous-hour persistence and 3.6% below full-history Ridge. The comparison uses three complete, matched validation cohorts.
 
-![Figure 5. Overall validation comparison of persistence, full-history Ridge, and full-history forest. Values give equal weight to the three folds.](joint_evidence/validation_model_comparison.png)
+![Figure 4. Overall validation comparison of persistence, full-history Ridge, and full-history forest. Values give equal weight to the three folds.](joint_evidence/validation_model_comparison.png)
 
 <!-- pagebreak -->
 
@@ -121,24 +133,55 @@ Dropping the rolling mean had the smaller accuracy penalty and reduced logged ru
 
 If eligibility were recomputed for the reduced feature sets, dropping only the weekly lag would add 799,488 first-fold training rows (37,070,088 total). Dropping only the rolling mean would add 88 (36,270,688 total). These counts describe potential cohorts. The matched accuracy and timing comparisons used 36,270,600 first-fold training rows for every configuration.
 
+![Figure 5. Independently recomputed MAE and RMSE for three persistence rules, by expanding validation fold.](joint_evidence/full_population_persistence.png)
+
 <!-- pagebreak -->
 
-### Original held-out evaluation
+### Supplementary validation
 
-Radha selected the full-history forest by lowest mean-fold validation MAE. The notebook records fitting on 67,146,218 rows before October 19, 2013, 21:00, and scoring the holdout beginning October 26, 2013, 21:00. Deeason independently reconstructed 5,558 training households and 5,197 known holdout households from the feature shards and computed previous-hour persistence. The original forest summary reports the scores and row counts below. The row counts agree with the independent reconstruction. The original forest prediction export was unavailable for a household-hour audit.
+Each supplementary configuration scored the same 28,161,819 complete known-household validation rows. One-hot Ridge tests the effect of adding consumption history on matched rows and checks both one-feature drops.
 
-| Held-out result | Previous hour, verified | Random forest, reported |
+| Ridge inputs | Mean MAE (kWh) | Mean RMSE (kWh) |
 |---|---:|---:|
-| MAE (kWh) | 0.19688 | **0.17017** |
-| RMSE (kWh) | 0.42299 | **0.33391** |
-| Known evaluation rows | 15,203,490 | 15,203,490 |
-| Unseen household rows filtered | 8,528 | 8,528 |
+| Calendar and household | 0.24209 | 0.41380 |
+| Add all four history features | **0.15081** | **0.29510** |
+| Add history, omit 24-hour mean | 0.15176 | 0.29615 |
+| Add history, omit weekly lag | 0.15573 | 0.30344 |
 
-Using the reported forest scores, the comparison implies 13.6% lower MAE and 21.1% lower RMSE than persistence. The reported forest holdout MAE was 0.02484 kWh above mean-fold validation MAE. The October–February holdout covers a different mix of months. This comparison does not quantify how much seasonality contributed to the increase.
+Adding all four history features reduced mean-fold MAE by 37.7% and RMSE by 28.7% relative to the matched calendar-plus-household model. Removing the weekly lag raised mean-fold MAE by 0.00493 kWh, while removing the rolling mean raised it by 0.00095 kWh. The four variants used all 36.3, 47.0, and 57.6 million eligible fit rows in their respective folds and scored the same 28,161,819 validation rows per variant. The per-fold results, grouped errors, and run resource measurements are in `reports/corrected_benchmark/`.
+
+The four forest settings used the same per-fold samples of 710,482, 710,912, and 711,296 fit rows across 5,551, 5,554, and 5,557 training households.
+
+| Maximum depth | Trees | Mean MAE (kWh) | Mean RMSE (kWh) | Fit time across folds |
+|---:|---:|---:|---:|---:|
+| 8 | 8 | 0.14675 | 0.29074 | 12.9 s |
+| 8 | 16 | 0.14655 | 0.29041 | 26.1 s |
+| 12 | 8 | 0.14434 | 0.28771 | 17.6 s |
+| 12 | 16 | **0.14391** | **0.28689** | 36.3 s |
+
+Depth 12 with 16 trees had the lowest mean-fold MAE and RMSE in this grid. The full tuning run peaked at 1.23 GiB RSS. Each fold’s sampled predictor matrix occupied about 34.1 MB. Fit time excludes data loading and scoring. This experiment changes encoding, sampling, and forest settings together, so its comparison with the original forest does not identify the isolated effect of encoding. Its validation scores are tuning scores.
 
 <!-- pagebreak -->
 
-### Original full-population error analysis
+### Reserved holdout
+
+All three results below use the eligible holdout beginning October 26, 2013, at 21:00 and ending February 28, 2014, at 01:00 (exclusive). The final training window stops seven days before the test begins. It contains 67,146,218 eligible rows and 5,558 households. The holdout contains 15,203,490 eligible rows from 5,197 known households after removing 8,528 unseen-household rows.
+
+| Forecast | MAE (kWh) | RMSE (kWh) | Evidence |
+|---|---:|---:|---|
+| Previous-hour persistence | 0.19688 | 0.42299 | Independently recomputed from prepared features |
+| Original full-history forest | 0.17017 | 0.33391 | Radha’s original notebook and score summary |
+| Chronologically encoded forest | 0.17019 | 0.33773 | Radha’s December 3 export, independently checked row by row |
+
+The December 3 run uses the validation-selected depth 12, 16 trees, and seed 4347. The independent refit applied that rule to the final training window, yielding 933,744 earlier calibration rows and 711,424 subsequent fit rows. The row-level audit matched all unique household-hour keys to prepared features and recalculated errors of 0.17018815 MAE and 0.33772620 RMSE kWh. Both agree with Radha’s summary within 0.000004 kWh. The corrected forecast reduces MAE by 13.6% and RMSE by 20.2% versus persistence. Its MAE is close to the recorded original result and its RMSE is 0.00382 kWh higher.
+
+A separate refit of the committed chronological procedure produced 0.17017125 kWh MAE and 0.33772074 kWh RMSE. These differ from Radha’s supplied score summary by about 0.000019 and 0.000009 kWh, respectively. The table gives the rounded scores verified from her saved predictions.
+
+The original holdout export was unavailable for independent row-level replay. The original score remains part of the study record with its encoding limitation. The December 3 result reuses the same reserved cohort after the original score was known. It documents a fixed-configuration follow-up on that same cohort.
+
+<!-- pagebreak -->
+
+### Validation error analysis
 
 The plots use Radha's original full-population grouped validation statistics. Each subgroup pools rows across folds, weighting absolute errors by row count and pooling squared errors before taking the square root. The three displayed models share the same 28,161,819 household-hours. The plots describe differences in error magnitude across hours, seasons, observed demand, and households under the original encoding.
 
@@ -160,73 +203,52 @@ The earlier 500-household run used ordinal IDs. Its pilot comparison excludes 60
 
 <!-- pagebreak -->
 
-## Supplementary validation with categorical household features
+## 7. Team Contributions
 
-We tested categorical household representations that keep the training row's consumption outside its predictors. All runs score the same three complete known-household validation cohorts as the main study. The original selected forest and its held-out evaluation remain the main study record.
-
-Ridge fits a penalized one-hot household coefficient with an unpenalized global intercept and α = 1. Calendar and history inputs are standardized from the training window. Batch cross-products make it possible to fit on every eligible training observation without materializing a dense one-hot matrix. The calendar-plus-household baseline isolates the gain from all four history features. Two other fits drop weekly lag and the 24-hour mean individually on the same rows.
-
-| Ridge inputs | Mean MAE (kWh) | Mean RMSE (kWh) |
-|---|---:|---:|
-| Calendar and household | 0.24209 | 0.41380 |
-| Add all four history features | **0.15081** | **0.29510** |
-| Add history, omit 24-hour mean | 0.15176 | 0.29615 |
-| Add history, omit weekly lag | 0.15573 | 0.30344 |
-
-Adding all four history features reduced mean-fold MAE by 37.7% and RMSE by 28.7% relative to the matched calendar-plus-household model. Removing the weekly lag raised mean-fold MAE by 0.00493 kWh, while removing the rolling mean raised it by 0.00095 kWh. The four variants used all 36.3, 47.0, and 57.6 million eligible fit rows in their respective folds and scored the same 28,161,819 validation rows per variant. The per-fold results, grouped errors, and run resource measurements are in `reports/corrected_benchmark/`.
-
-<!-- pagebreak -->
-
-## Supplementary forest tuning with chronological encoding
-
-For each training household, the first 168 eligible readings or half its eligible readings, whichever is smaller, supply a fixed household mean. The fit samples up to 128 subsequent readings per household without replacement (seed 4347). A household with only one eligible training row uses a fixed zero prior. This keeps sampled training targets out of their own encoding. The smaller forest follows the proposal's reproducible training-sample option on the 8 GB laptop. Each configuration uses all four history features, a minimum leaf size of 20, and the same full validation cohorts. The sample sizes were 710,482, 710,912, and 711,296 rows across 5,551, 5,554, and 5,557 training households, respectively.
-
-| Maximum depth | Trees | Mean MAE (kWh) | Mean RMSE (kWh) | Fit time across folds |
-|---:|---:|---:|---:|---:|
-| 8 | 8 | 0.14675 | 0.29074 | 12.9 s |
-| 8 | 16 | 0.14655 | 0.29041 | 26.1 s |
-| 12 | 8 | 0.14434 | 0.28771 | 17.6 s |
-| 12 | 16 | **0.14391** | **0.28689** | 36.3 s |
-
-Depth 12 and 16 trees gave the lowest mean-fold MAE and RMSE. Peak process resident memory was 1.23 GiB for the full supplementary run. Each sampled training predictor matrix occupied about 34.1 MB. The fit timer excludes data loading and scoring. This experiment changes the household encoding, training sample, and forest settings together, so it does not isolate the effect of encoding on the original scores. The supplementary experiments used validation only.
-
-<!-- pagebreak -->
-
-## Conclusion
-
-The previous hour is a strong baseline. Consumption history improved the one-hot Ridge forecast across every fold, and the weekly lag mattered more than the 24-hour average in both sets of matched ablations. The supplementary forest beat previous-hour persistence on the same validation cohorts using only earlier readings for household encoding. Large loads remained harder to predict in the original error analysis. The original forest's held-out MAE was 13.6% lower than independently reproduced persistence on the aggregate comparison.
-
-## Team contributions and milestones
-
-| Team member | Contributions and deliverables |
-|---|---|
-| Deeason Sitaula (zmb49) | Source audit, cleaning, features, preparation tests, expanded EDA, eligibility and persistence checks, preliminary prediction audit, independent holdout persistence reconstruction, and joint report and presentation assembly. |
-| Radha Yadav (nev35) | Chronological validation design, baseline and learned-model runs, final notebook and score summaries, feature ablations, model selection and held-out evaluation, validation prediction reconciliation (27 model-fold combinations), validation error analysis, and joint report and presentation assembly. |
-
-| Checkpoint | Owner | Evidence or deliverable |
+| Name | Contribution | Sections Authored / Tasks Completed |
 |---|---|---|
-| November 19–23 | Both | The 500-household pilot and independent review established the initial baselines and surfaced fold 2 household eligibility. |
-| November 29 | Deeason | Expanded EDA, full-source eligibility counts, and independent persistence benchmarks supplied the evidence for the final comparisons. |
-| November 30 | Both | Integrated the full-population report, model notebook, validation reconciliation, and presentation. |
-| December 1 | Both | Published the condensed 10-slide presentation in the final code repository. |
-| December 2 | Final verification | Published the 16-page companion presentation and completed the one-hot Ridge and chronological forest validation runs. |
-| Before Canvas upload | Both | Review the same report PDF, presentation, and code package, then submit individual copies of the required files. |
+| Deeason Sitaula (zmb49) | Data and feature pipeline, EDA, reproducibility, and submission integration | Verified the source, implemented preparation and tests, produced the data and EDA analysis, reproduced cohort and persistence results, integrated the supplementary validation analysis, and verified the December 3 predictions against prepared features. |
+| Radha Yadav (nev35) | Benchmark design, model fitting, and held-out evaluation | Defined chronological splits, ran the original benchmarks, built the modeling notebook, performed matched ablations, reconciled validation predictions and group errors, and supplied the December 3 chronological forest holdout summary and prediction export. |
+| Both | Joint final report and presentation | Reviewed model comparisons, interpreted the evidence, and prepared the presentation and final submission materials. |
 
-<!-- pagebreak -->
+## 8. Next Steps & Mitigation Plan
 
-## Mitigation plan
+| Milestone or checkpoint | Owner | Evidence or action |
+|---|---|---|
+| November 19–29 · Pilot and full-source handoff | Both | Pilot baseline review, expanded EDA, eligible cohort counts, and independent persistence benchmarks. |
+| November 30–December 2 · Joint benchmarks and presentation | Both | Original models and ablations, group error analysis, and supplementary one-hot Ridge and chronological forest validation. |
+| December 3 · Holdout follow-up | Radha and Deeason | Radha provided the corrected-forest prediction export. Deeason verified the holdout key coverage and metrics. |
+| Before the December 4 full-project deadline | Both | Review the evidence and attribution, open the final files, and upload individual copies on Canvas. |
 
-| Risk | Mitigation |
-|---|---|
-| Source unavailable or hourly history inadequate | Verify the UK file by checksum. The proposal identifies Australian hourly data and a next-day prediction task as fallbacks. |
-| Model exceeds memory | Use high-memory Colab or a documented fit sample. Keep the full eligible chronological evaluation cohorts. |
-| Data quality or leakage | Leave missing hours unfilled, remove conflicting readings, and define known households from each training window. Select on validation before scoring the holdout. |
-| Teammate or exports unavailable | Retain the code and compact evidence in GitHub. Keep large prediction exports in shared storage. |
+### Mitigation
 
-## References and reproducibility
+Verify the UK file by checksum. If the source or hourly task becomes unusable, assess the Australian hourly data or a next-day prediction task. If training exceeds memory, use high-memory Colab or a documented fit sample with unchanged evaluation windows. Leave missing hours unfilled, filter households separately for each split, and preserve compact outputs and code in Git. Keep large prediction exports in the archive or shared storage so both teammates can reproduce the checks.
 
-- The public project repository is at https://github.com/deeason7/london-electricity-forecasting-final.
-- [Approved project proposal](../docs/Approved_Project_Proposal.pdf).
-- [OpenSynth / TU Delft hourly electricity dataset](https://huggingface.co/datasets/OpenSynth/TUDelft-Electricity-Consumption-1.0) and [Greater London Authority / UK Power Networks Low Carbon London source](https://data.london.gov.uk/dataset/smartmeter-energy-consumption-data-in-london-households-vqm0d).
-- [Scikit-learn lagged-feature forecasting example](https://scikit-learn.org/stable/auto_examples/applications/plot_time_series_lagged_features.html) and [Breiman (2001), Random Forests](https://doi.org/10.1023/A:1010933404324).
-- The workflow uses Python, NumPy, pandas, PyArrow, Matplotlib, and scikit-learn. The [project README](../README.md) links package versions, modeling code, and the original and supplementary score evidence.
+## 9. References & Links
+
+- [Project repository](https://github.com/deeason7/london-electricity-forecasting-final)
+- [OpenSynth / TU Delft hourly electricity dataset](https://huggingface.co/datasets/OpenSynth/TUDelft-Electricity-Consumption-1.0)
+- [Greater London Authority / UK Power Networks Low Carbon London data](https://data.london.gov.uk/dataset/smartmeter-energy-consumption-data-in-london-households-vqm0d)
+- [Scikit-learn lagged-feature forecasting example](https://scikit-learn.org/stable/auto_examples/applications/plot_time_series_lagged_features.html)
+- [Breiman, L. (2001), Random Forests](https://doi.org/10.1023/A:1010933404324)
+
+We used Python, NumPy, pandas, PyArrow, Matplotlib, and scikit-learn. The project repository includes the approved proposal, modeling notebook, version pins, and reproduction instructions. It contains the original and follow-up holdout summaries, the December 3 prediction export in checksum-verifiable parts, the cohort audit, independent refit results, and the reproduced persistence scores. The README explains how to create the complete submission ZIP directly from the Git checkout.
+
+## 10. Submission Checklist
+
+- [x] Expanded proposal with instructor feedback integrated.
+- [x] Exploratory results with statistical summaries and visualizations.
+- [x] Baselines, improved methods, and comparative results.
+- [x] Team contribution table and milestones.
+- [x] Next steps and mitigation plan.
+- [x] Current slides, reproducible code and notebook, and final report PDF prepared.
+
+### AI-use disclosure
+
+We used OpenAI Codex to review the project against the proposal and instructor feedback, rerun tests, and cross-check reported scores against saved evidence. Codex also helped revise portions of the code, report, and slides. The report was revised to distinguish Radha’s original notebook result from the independently verified holdout follow-up.
+
+#### Example requests, paraphrased
+
+1. Act as a peer reviewer and verify the project evidence independently.
+2. Run the tests and reproduce the artifacts in a temporary checkout.
+3. Compare the reproduced scores with the tables, report, and slides.

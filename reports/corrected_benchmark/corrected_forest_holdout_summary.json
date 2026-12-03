@@ -1,0 +1,12 @@
+{
+  "depth": 12,
+  "trees": 16,
+  "seed": 4347,
+  "sample_per_household": 128,
+  "calibration_rows_per_household": 168,
+  "train_households": 5558,
+  "holdout_rows": 15203490,
+  "excluded_rows": 8528,
+  "mae_kwh": 0.1701900064945221,
+  "rmse_kwh": 0.3377299904823303
+}

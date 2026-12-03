@@ -1,0 +1,21 @@
+{
+  "model": "rf_chronological_sampled",
+  "eligible_train_rows": 67146218,
+  "train_households": 5558,
+  "prediction_export": "corrected_forest_holdout_predictions.parquet",
+  "prediction_sha256": "a6a4ca39196a7cf1aed9247a169c1e0eb2e36386d5509de346229043d92a157d",
+  "test_households": 5197,
+  "excluded_rows": 8528,
+  "holdout_start_inclusive": "2013-10-26T21:00:00",
+  "holdout_end_exclusive": "2014-02-28T01:00:00",
+  "target_tolerance_kwh": 6e-06,
+  "score_tolerance_kwh": 1e-05,
+  "reported_mae_kwh": 0.1701900064945221,
+  "reported_rmse_kwh": 0.3377299904823303,
+  "mae_delta_kwh": -1.8550144273710156e-06,
+  "rmse_delta_kwh": -3.7857133629026762e-06,
+  "rows": 15203490,
+  "mae_kwh": 0.17018815148009472,
+  "rmse_kwh": 0.3377262047689674,
+  "mean_residual_kwh": -0.0025934382322063618
+}

@@ -16,14 +16,15 @@ from prepare import file_sha256
 
 PREDICTIONS = ROOT / "outputs/models/test_predictions.parquet"
 SUMMARY = ROOT / "reports/radha_final_results/final_test_summary.json"
-COLUMNS = ["model", "household_id", "timestamp", "actual_kwh", "predicted_kwh"]
+COLUMNS = ["household_id", "timestamp", "actual_kwh", "predicted_kwh"]
 
 
-def verify(features, evidence, predictions, summary):
+def verify(features, evidence, predictions, summary, corrected=False):
     if not predictions.is_file():
         raise FileNotFoundError(f"Saved holdout predictions are required: {predictions}")
     dataset = ds.dataset(predictions, format="parquet")
-    missing_columns = set(COLUMNS) - set(dataset.schema.names)
+    columns = COLUMNS if corrected else ["model", *COLUMNS]
+    missing_columns = set(columns) - set(dataset.schema.names)
     if missing_columns:
         raise ValueError(f"Missing holdout export columns: {', '.join(sorted(missing_columns))}")
     timestamp_type = dataset.schema.field("timestamp").type
@@ -31,26 +32,32 @@ def verify(features, evidence, predictions, summary):
         raise ValueError("Holdout export timestamps must preserve the timezone-naive source clock")
 
     saved = json.loads(summary.read_text())
-    if (not isinstance(saved["model"], str) or not saved["model"]
-            or saved["known_household_filter"] is not True):
-        raise ValueError("Saved summary must identify a model and use the known-household filter")
+    if corrected:
+        model = "rf_chronological_sampled"
+        reported_rows = saved["holdout_rows"]
+    else:
+        model = saved["model"]
+        if not isinstance(model, str) or not model or saved["known_household_filter"] is not True:
+            raise ValueError("Saved summary must identify a model and use the known-household filter")
+        reported_rows = saved["test_rows"]
     reported_mae, reported_rmse = float(saved["mae_kwh"]), float(saved["rmse_kwh"])
     if not np.isfinite([reported_mae, reported_rmse]).all() or not 0 <= reported_mae <= reported_rmse:
         raise ValueError("Invalid reported holdout MAE or RMSE")
-    if dataset.count_rows() != saved["test_rows"]:
+    if dataset.count_rows() != reported_rows:
         raise ValueError("Holdout export row count disagrees with the saved summary")
     cohort = audit_cohort(features, evidence, retain_targets=True)
     baseline = cohort.baseline
-    if (saved["train_rows"], saved["test_rows"], saved["excluded_rows"]) != (
-        baseline["train_rows"], baseline["rows"], baseline["excluded_rows"]
-    ):
+    if (reported_rows, saved["excluded_rows"]) != (baseline["rows"], baseline["excluded_rows"]):
         raise ValueError("Holdout summary row counts disagree with independently derived cohorts")
+    training_count = "train_households" if corrected else "train_rows"
+    if saved[training_count] != baseline[training_count]:
+        raise ValueError("Holdout summary training cohort disagrees with the prepared features")
 
     seen = np.zeros(len(cohort.targets), dtype=bool)
     totals = np.zeros(4)
-    for batch in dataset.scanner(columns=COLUMNS, batch_size=BATCH_SIZE).to_batches():
+    for batch in dataset.scanner(columns=columns, batch_size=BATCH_SIZE).to_batches():
         frame = batch.to_pandas()
-        if not frame.model.fillna("").eq(saved["model"]).all():
+        if not corrected and not frame.model.fillna("").eq(model).all():
             raise ValueError("Unexpected or missing model label in holdout predictions")
         _, slots = row_slots(frame, cohort.start, cohort.end, cohort.training_households)
         if seen[slots].any() or pd.Index(slots).has_duplicates:
@@ -73,7 +80,9 @@ def verify(features, evidence, predictions, summary):
     if max(abs(mae_delta), abs(rmse_delta)) > SCORE_TOLERANCE:
         raise ValueError("Recomputed holdout MAE or RMSE disagrees with the saved summary")
     return {
-        "model": saved["model"],
+        "model": model,
+        "eligible_train_rows": baseline["train_rows"],
+        "train_households": baseline["train_households"],
         "prediction_export": predictions.name,
         "prediction_sha256": file_sha256(predictions),
         "test_households": baseline["test_households"],
@@ -96,9 +105,12 @@ def main():
     parser.add_argument("--evidence", type=Path, default=EVIDENCE)
     parser.add_argument("--predictions", type=Path, default=PREDICTIONS)
     parser.add_argument("--summary", type=Path, default=SUMMARY)
+    parser.add_argument("--corrected", action="store_true",
+                        help="Read the supplementary forest export and summary schema")
     parser.add_argument("--output", type=Path, help="Write an optional JSON audit result")
     args = parser.parse_args()
-    write_result(verify(args.features, args.evidence, args.predictions, args.summary), args.output)
+    result = verify(args.features, args.evidence, args.predictions, args.summary, args.corrected)
+    write_result(result, args.output)
 
 
 if __name__ == "__main__":
