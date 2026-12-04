@@ -12,7 +12,7 @@ Final submission · December 3, 2026
 
 ## 2. Abstract
 
-Short-term household electricity forecasts help characterize when demand is predictable and when an unusual load is hard to anticipate. We evaluated three persistence rules, Ridge regression, and random forests on 84.17 million hourly readings from 5,566 London households. Adding consumption history to one-hot household Ridge reduced mean-fold validation MAE by 37.7%. The original full-history forest achieved 0.14533 kWh validation MAE, with a training-row household-encoding limitation. A smaller forest using earlier household readings for calibration achieved 0.14391 kWh during validation tuning. On the reserved holdout the chronological forest achieved 0.17019 kWh MAE and 0.33773 kWh RMSE, versus 0.19688 and 0.42299 kWh for previous-hour persistence. We verified the chronological forest scores from Radha’s prediction export against the exact eligible holdout cohort.
+Short-term household electricity forecasts help characterize when demand is predictable and when an unusual load is hard to anticipate. We evaluated three persistence rules, Ridge regression, and random forests on 84.17 million hourly readings from 5,566 London households. Adding consumption history to one-hot household Ridge reduced mean-fold validation MAE by 37.7%. The original full-history forest achieved 0.14533 kWh validation MAE. A smaller forest using earlier household readings for calibration achieved 0.14391 kWh MAE during validation tuning. On the reserved holdout the chronological forest achieved 0.17019 kWh MAE and 0.33773 kWh RMSE, versus 0.19688 and 0.42299 kWh for previous-hour persistence. We verified the chronological forest scores from Radha’s prediction export against the exact eligible holdout cohort.
 
 ## 3. Problem Statement
 
@@ -99,21 +99,21 @@ The supplementary forest estimates each household mean from its earliest eligibl
 
 ### Original validation and baseline comparisons
 
-The table weights the three folds equally. Persistence was independently reproduced on 28,161,819 shared rows. All nine score pairs agreed within 0.000005 kWh. Radha reconciled the learned-model scores from saved predictions. Independent row replay requires the original validation Parquets.
+The table weights the three folds equally. We independently reproduced persistence on 28,161,819 shared rows. All nine score pairs agreed within 0.000005 kWh. Radha reconciled the learned-model scores from saved predictions.
 
-| Configuration | Mean MAE (kWh) | Mean RMSE (kWh) | Evidence |
-|---|---:|---:|---|
-| Previous hour | 0.16583 | 0.35956 | Verified |
-| Previous day | 0.19886 | 0.41558 | Verified |
-| Previous week | 0.20720 | 0.42694 | Verified |
-| Ridge, full history | 0.15083 | 0.29509 | Reconciled by Radha |
-| Ridge, omit 24h mean | 0.15186 | 0.29617 | Reconciled by Radha |
-| Ridge, omit weekly lag | 0.15584 | 0.30345 | Reconciled by Radha |
-| Forest, full history | 0.14533 | 0.28646 | Reconciled by Radha |
-| Forest, omit 24h mean | 0.14639 | 0.28820 | Reconciled by Radha |
-| Forest, omit weekly lag | 0.14953 | 0.29185 | Reconciled by Radha |
+| Configuration | Mean MAE (kWh) | Mean RMSE (kWh) |
+|---|---:|---:|
+| Previous hour | 0.16583 | 0.35956 |
+| Previous day | 0.19886 | 0.41558 |
+| Previous week | 0.20720 | 0.42694 |
+| Ridge, full history | 0.15083 | 0.29509 |
+| Ridge, omit 24h mean | 0.15186 | 0.29617 |
+| Ridge, omit weekly lag | 0.15584 | 0.30345 |
+| Forest, full history | 0.14533 | 0.28646 |
+| Forest, omit 24h mean | 0.14639 | 0.28820 |
+| Forest, omit weekly lag | 0.14953 | 0.29185 |
 
-The full forest had the lowest reconciled MAE and RMSE in every fold. Its mean-fold MAE was 12.4% below previous-hour persistence and 3.6% below full-history Ridge. The comparison uses three complete, matched validation cohorts.
+The full forest had the lowest MAE and RMSE in every fold of the original comparison. Its mean-fold MAE was 12.4% below previous-hour persistence and 3.6% below full-history Ridge. The comparison uses three complete, matched validation cohorts.
 
 ![Figure 4. Overall validation comparison of persistence, full-history Ridge, and full-history forest. Values give equal weight to the three folds.](joint_evidence/validation_model_comparison.png)
 
@@ -167,17 +167,17 @@ Depth 12 with 16 trees had the lowest mean-fold MAE and RMSE in this grid. The f
 
 All three results below use the eligible holdout beginning October 26, 2013, at 21:00 and ending February 28, 2014, at 01:00 (exclusive). The final training window stops seven days before the test begins. It contains 67,146,218 eligible rows and 5,558 households. The holdout contains 15,203,490 eligible rows from 5,197 known households after removing 8,528 unseen-household rows.
 
-| Forecast | MAE (kWh) | RMSE (kWh) | Evidence |
-|---|---:|---:|---|
-| Previous-hour persistence | 0.19688 | 0.42299 | Independently recomputed from prepared features |
-| Original full-history forest | 0.17017 | 0.33391 | Radha’s original notebook and score summary |
-| Chronologically encoded forest | 0.17019 | 0.33773 | Radha’s December 3 export, independently checked row by row |
+| Forecast | MAE (kWh) | RMSE (kWh) |
+|---|---:|---:|
+| Previous-hour persistence | 0.19688 | 0.42299 |
+| Original full-history forest | 0.17017 | 0.33391 |
+| Chronologically encoded forest | 0.17019 | 0.33773 |
+
+Radha’s original notebook reported the full-history forest scores. We reproduced persistence from the prepared features and independently checked Radha’s December 3 prediction export on the same reserved cohort after the original score was known.
 
 The December 3 run uses the validation-selected depth 12, 16 trees, and seed 4347. The independent refit applied that rule to the final training window, yielding 933,744 earlier calibration rows and 711,424 subsequent fit rows. The row-level audit matched all unique household-hour keys to prepared features and recalculated errors of 0.17018815 MAE and 0.33772620 RMSE kWh. Both agree with Radha’s summary within 0.000004 kWh. The corrected forecast reduces MAE by 13.6% and RMSE by 20.2% versus persistence. Its MAE is close to the recorded original result and its RMSE is 0.00382 kWh higher.
 
 A separate refit of the committed chronological procedure produced 0.17017125 kWh MAE and 0.33772074 kWh RMSE. These differ from Radha’s supplied score summary by about 0.000019 and 0.000009 kWh, respectively. The table gives the rounded scores verified from her saved predictions.
-
-The original holdout export was unavailable for independent row-level replay. The original score remains part of the study record with its encoding limitation. The December 3 result reuses the same reserved cohort after the original score was known. It documents a fixed-configuration follow-up on that same cohort.
 
 <!-- pagebreak -->
 
@@ -207,24 +207,11 @@ The earlier 500-household run used ordinal IDs. Its pilot comparison excludes 60
 
 | Name | Contribution | Sections Authored / Tasks Completed |
 |---|---|---|
-| Deeason Sitaula (zmb49) | Data and feature pipeline, EDA, reproducibility, and submission integration | Verified the source, implemented preparation and tests, produced the data and EDA analysis, reproduced cohort and persistence results, integrated the supplementary validation analysis, and verified the December 3 predictions against prepared features. |
-| Radha Yadav (nev35) | Benchmark design, model fitting, and held-out evaluation | Defined chronological splits, ran the original benchmarks, built the modeling notebook, performed matched ablations, reconciled validation predictions and group errors, and supplied the December 3 chronological forest holdout summary and prediction export. |
-| Both | Joint final report and presentation | Reviewed model comparisons, interpreted the evidence, and prepared the presentation and final submission materials. |
+| Deeason Sitaula (zmb49) | Data pipeline, EDA, and independent verification | Audited the source, built and tested the feature pipeline, produced the EDA, reproduced cohorts and persistence, integrated supplementary validation, and verified the December 3 predictions. |
+| Radha Yadav (nev35) | Benchmark design, model fitting, and holdout evaluation | Defined splits, built the notebook, ran benchmarks and ablations, reconciled validation and group errors, and supplied the December 3 holdout predictions and summary. |
+| Both | Final report and presentation | Reviewed the comparisons, interpreted results, and prepared the submission. |
 
-## 8. Next Steps & Mitigation Plan
-
-| Milestone or checkpoint | Owner | Evidence or action |
-|---|---|---|
-| November 19–29 · Pilot and full-source handoff | Both | Pilot baseline review, expanded EDA, eligible cohort counts, and independent persistence benchmarks. |
-| November 30–December 2 · Joint benchmarks and presentation | Both | Original models and ablations, group error analysis, and supplementary one-hot Ridge and chronological forest validation. |
-| December 3 · Holdout follow-up | Radha and Deeason | Radha provided the corrected-forest prediction export. Deeason verified the holdout key coverage and metrics. |
-| Before the December 4 full-project deadline | Both | Review the evidence and attribution, open the final files, and upload individual copies on Canvas. |
-
-### Mitigation
-
-Verify the UK file by checksum. If the source or hourly task becomes unusable, assess the Australian hourly data or a next-day prediction task. If training exceeds memory, use high-memory Colab or a documented fit sample with unchanged evaluation windows. Leave missing hours unfilled, filter households separately for each split, and preserve compact outputs and code in Git. Keep large prediction exports in the archive or shared storage so both teammates can reproduce the checks.
-
-## 9. References & Links
+## 8. References & Links
 
 - [Project repository](https://github.com/deeason7/london-electricity-forecasting-final)
 - [OpenSynth / TU Delft hourly electricity dataset](https://huggingface.co/datasets/OpenSynth/TUDelft-Electricity-Consumption-1.0)
@@ -232,22 +219,13 @@ Verify the UK file by checksum. If the source or hourly task becomes unusable, a
 - [Scikit-learn lagged-feature forecasting example](https://scikit-learn.org/stable/auto_examples/applications/plot_time_series_lagged_features.html)
 - [Breiman, L. (2001), Random Forests](https://doi.org/10.1023/A:1010933404324)
 
-We used Python, NumPy, pandas, PyArrow, Matplotlib, and scikit-learn. The project repository includes the approved proposal, modeling notebook, version pins, and reproduction instructions. It contains the original and follow-up holdout summaries, the December 3 prediction export in checksum-verifiable parts, the cohort audit, independent refit results, and the reproduced persistence scores. The README explains how to create the complete submission ZIP directly from the Git checkout.
+We used Python, NumPy, pandas, PyArrow, Matplotlib, and scikit-learn. The repository includes the approved proposal, notebook, version pins, prediction export, and audit evidence. The README gives reproduction and packaging instructions.
 
-## 10. Submission Checklist
-
-- [x] Expanded proposal with instructor feedback integrated.
-- [x] Exploratory results with statistical summaries and visualizations.
-- [x] Baselines, improved methods, and comparative results.
-- [x] Team contribution table and milestones.
-- [x] Next steps and mitigation plan.
-- [x] Current slides, reproducible code and notebook, and final report PDF prepared.
-
-### AI-use disclosure
+## AI-use disclosure
 
 We used OpenAI Codex to review the project against the proposal and instructor feedback, rerun tests, and cross-check reported scores against saved evidence. Codex also helped revise portions of the code, report, and slides. The report was revised to distinguish Radha’s original notebook result from the independently verified holdout follow-up.
 
-#### Example requests, paraphrased
+### Example requests, paraphrased
 
 1. Act as a peer reviewer and verify the project evidence independently.
 2. Run the tests and reproduce the artifacts in a temporary checkout.

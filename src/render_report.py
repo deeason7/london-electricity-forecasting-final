@@ -108,7 +108,8 @@ class Report:
         x = (612 - width) / 2
         axes = self.figure.add_axes([x / 612, (self.y - height) / 792,
                                     width / 612, height / 792])
-        axes.imshow(pixels)
+        # Embed the source pixels in the PDF without resampling to the page DPI.
+        axes.imshow(pixels, interpolation="none")
         axes.axis("off")
         self.y -= height + 5
         for line in caption_lines:
